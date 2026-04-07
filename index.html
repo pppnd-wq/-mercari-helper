@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>メルカリ出品ヘルパー v2.6</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="出品ヘルパー">
+  <link rel="apple-touch-icon" href="icon.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'メイリオ', sans-serif;
+      background: #f5f5f5; color: #333; min-height: 100vh;
+    }
+    header {
+      background: #ff4757; color: white;
+      padding: 14px 20px;
+      padding-top: max(14px, env(safe-area-inset-top));
+      display: flex; align-items: center; gap: 10px;
+      position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    header h1 { font-size: 19px; font-weight: 700; }
+
+    /* アイテム種別タブ */
+    .type-tabs-wrap {
+      background: white;
+      border-bottom: 2px solid #f0f0f0;
+      position: sticky; top: 51px; z-index: 90;
+      overflow-x: auto; white-space: nowrap;
+      -webkit-overflow-scrolling: touch;
+    }
+    .type-tabs { display: inline-flex; padding: 0 16px; gap: 4px; min-width: 100%; }
+    .type-tab {
+      display: inline-flex; flex-direction: column; align-items: center;
+      padding: 10px 16px 8px;
+      border: none; background: none;
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      color: #999; cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+    .type-tab .tab-icon { font-size: 20px; margin-bottom: 2px; }
+    .type-tab.active { color: #ff4757; border-bottom-color: #ff4757; }
+
+    .container { max-width: 680px; margin: 0 auto; padding: 16px 14px 100px; }
+    .card {
+      background: white; border-radius: 12px; padding: 18px;
+      margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .card-title {
+      font-size: 13px; font-weight: 700; color: #888;
+      letter-spacing: 0.5px; margin-bottom: 14px;
+      padding-bottom: 10px; border-bottom: 1px solid #f0f0f0;
+    }
+    label {
+      display: block; font-size: 13px; font-weight: 600;
+      color: #555; margin-bottom: 5px; margin-top: 14px;
+    }
+    label:first-of-type { margin-top: 0; }
+    label .req { color: #ff4757; margin-left: 4px; font-size: 11px; }
+    label .opt { color: #aaa; margin-left: 4px; font-size: 11px; font-weight: 400; }
+
+    input[type=text], input[type=number], textarea, select {
+      width: 100%; border: 1.5px solid #e0e0e0; border-radius: 8px;
+      padding: 10px 12px; font-size: 15px; font-family: inherit;
+      color: #333; background: #fafafa;
+      transition: border-color 0.2s, background 0.2s; outline: none;
+    }
+    input[type=text]:focus, input[type=number]:focus, textarea:focus, select:focus {
+      border-color: #ff4757; background: white;
+    }
+    textarea { resize: vertical; }
+    .char-count { font-size: 11px; color: #aaa; text-align: right; margin-top: 3px; }
+
+    /* 採寸グリッド */
+    .measure-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .measure-field label { margin-top: 0; font-size: 12px; color: #888; font-weight: 600; margin-bottom: 4px; }
+    .measure-field input {
+      text-align: center; font-size: 16px; font-weight: 700;
+      padding: 10px 8px; color: #333;
+    }
+    .measure-unit {
+      font-size: 11px; color: #aaa; text-align: center;
+      margin-top: 3px; font-weight: 500;
+    }
+
+    /* セットアップ底部タイプ */
+    .btm-type-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .btm-tab {
+      flex: 1; padding: 8px;
+      border: 1.5px solid #e0e0e0; border-radius: 8px;
+      background: none; font-family: inherit; font-size: 13px;
+      font-weight: 600; color: #999; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btm-tab.active { border-color: #ff4757; background: #fff0f1; color: #ff4757; }
+
+    /* 説明文エリア */
+    .desc-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .desc-header-label { font-size: 13px; font-weight: 600; color: #555; }
+    .auto-badge {
+      font-size: 11px; background: #e8f5e9; color: #388e3c;
+      padding: 3px 8px; border-radius: 10px; font-weight: 700;
+    }
+    .manual-badge {
+      font-size: 11px; background: #fff3e0; color: #e65100;
+      padding: 3px 8px; border-radius: 10px; font-weight: 700;
+    }
+    #description {
+      min-height: 300px; font-size: 13px; line-height: 1.7;
+      background: #f9fffe; border-color: #b2dfdb;
+    }
+    #description.manual-mode { background: #fffbf5; border-color: #ffe0b2; }
+    .desc-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .desc-btn {
+      flex: 1; padding: 8px; border-radius: 8px; font-family: inherit;
+      font-size: 12px; font-weight: 700; cursor: pointer; border: none;
+    }
+    .btn-manual { background: #fff3e0; color: #e65100; }
+    .btn-reset { background: #e8f5e9; color: #388e3c; }
+
+    /* ラジオボタン */
+    .radio-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+    .radio-btn { flex: 1; min-width: 100px; }
+    .radio-btn input { display: none; }
+    .radio-btn label {
+      display: flex; align-items: center; justify-content: center;
+      border: 1.5px solid #e0e0e0; border-radius: 8px;
+      padding: 10px 6px; cursor: pointer; font-size: 13px;
+      font-weight: 500; margin: 0; color: #555; text-align: center;
+      transition: all 0.15s; flex-direction: column; gap: 2px;
+    }
+    .radio-btn input:checked + label {
+      border-color: #ff4757; background: #fff0f1; color: #ff4757; font-weight: 700;
+    }
+
+    /* 価格 */
+    .price-input-wrap { position: relative; }
+    .price-input-wrap::before {
+      content: '¥'; position: absolute; left: 12px; top: 50%;
+      transform: translateY(-50%); font-size: 17px; color: #555; font-weight: 700;
+    }
+    .price-input-wrap input { padding-left: 28px; font-size: 22px; font-weight: 700; color: #ff4757; }
+    .profit-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; background: #f8f8f8; border-radius: 8px; margin-top: 8px;
+    }
+    .profit-row span { font-size: 13px; color: #888; }
+    .profit-row strong { font-size: 15px; color: #333; font-weight: 700; }
+
+    /* 写真 */
+    .photo-upload-area {
+      border: 2px dashed #ddd; border-radius: 12px; padding: 24px 20px;
+      text-align: center; cursor: pointer; color: #bbb; transition: border-color 0.2s;
+    }
+    .photo-upload-area:hover { border-color: #ff4757; }
+    .photo-count { font-size: 13px; color: #aaa; margin-top: 6px; }
+    .photo-preview { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .photo-thumb-wrap { position: relative; }
+    .photo-thumb { width: 74px; height: 74px; border-radius: 8px; object-fit: cover; border: 1px solid #eee; display: block; }
+    .photo-thumb-del {
+      position: absolute; top: -6px; right: -6px;
+      background: #ff4757; color: white; border: none; border-radius: 50%;
+      width: 20px; height: 20px; font-size: 12px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    input[type=file] { display: none; }
+
+    /* 下部バー */
+    .submit-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: white; padding: 10px 16px;
+      padding-bottom: max(10px, env(safe-area-inset-bottom));
+      box-shadow: 0 -2px 12px rgba(0,0,0,0.1);
+      display: flex; gap: 10px; z-index: 200;
+    }
+    .btn-mercari {
+      flex: 1; background: #ff4757; color: white; border: none;
+      border-radius: 24px; padding: 14px; font-size: 16px; font-weight: 700;
+      cursor: pointer; font-family: inherit; transition: background 0.15s, transform 0.1s;
+    }
+    .btn-mercari:active { background: #e83547; transform: scale(0.98); }
+    .btn-save {
+      background: white; color: #ff4757; border: 2px solid #ff4757;
+      border-radius: 24px; padding: 14px 18px; font-size: 14px;
+      font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+
+    /* モーダル */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      z-index: 500; align-items: flex-end; justify-content: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: white; border-radius: 20px 20px 0 0;
+      padding: 22px 18px 40px; width: 100%; max-width: 680px;
+      max-height: 85vh; overflow-y: auto;
+    }
+    .modal h2 { font-size: 17px; margin-bottom: 4px; }
+    .modal > p { font-size: 13px; color: #666; margin-bottom: 14px; }
+    .modal .close-btn {
+      float: right; background: none; border: none; font-size: 24px;
+      cursor: pointer; color: #aaa; margin-top: -4px;
+    }
+    .notice {
+      background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px;
+      padding: 10px 12px; font-size: 13px; color: #795548; margin-bottom: 14px;
+    }
+    .step { display: flex; gap: 12px; margin-bottom: 12px; align-items: flex-start; }
+    .step-num {
+      background: #ff4757; color: white; width: 24px; height: 24px;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; flex-shrink: 0; margin-top: 2px;
+    }
+    .step-content { flex: 1; }
+    .step-content strong { display: block; font-size: 13px; margin-bottom: 3px; }
+    .step-content p { font-size: 12px; color: #666; margin: 0; }
+    .bookmarklet-link {
+      display: inline-block; background: #ff4757; color: white;
+      text-decoration: none; padding: 9px 14px; border-radius: 8px;
+      font-size: 13px; font-weight: 700; margin-top: 8px;
+    }
+    .copy-fields { margin-top: 14px; }
+    .copy-row {
+      display: flex; align-items: center; gap: 8px; margin-bottom: 7px;
+      padding: 9px 10px; background: #f8f8f8; border-radius: 8px;
+    }
+    .copy-row .field-name { font-size: 11px; color: #888; width: 80px; flex-shrink: 0; }
+    .copy-row .field-val { flex: 1; font-size: 13px; color: #333; word-break: break-all; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .copy-row button {
+      background: #eee; border: none; border-radius: 6px;
+      padding: 6px 10px; font-size: 11px; cursor: pointer; white-space: nowrap;
+    }
+    .copy-row button.copied { background: #4caf50; color: white; }
+
+    .section-divider { font-size: 11px; color: #aaa; text-align: center; margin: 4px 0 10px; }
+
+    /* 管理番号 */
+    .mgmt-row { display: flex; gap: 8px; align-items: center; }
+    .mgmt-row input { flex: 1; font-size: 18px; font-weight: 700; letter-spacing: 2px; }
+    .btn-lookup {
+      background: #5c6bc0; color: white; border: none;
+      border-radius: 8px; padding: 10px 16px; font-size: 13px;
+      font-weight: 700; cursor: pointer; font-family: inherit;
+      white-space: nowrap; transition: background 0.15s;
+    }
+    .btn-lookup:disabled { background: #bbb; cursor: default; }
+    .lookup-status {
+      margin-top: 8px; padding: 8px 12px; border-radius: 8px;
+      font-size: 13px; display: none;
+    }
+    .lookup-status.ok  { background: #e8f5e9; color: #2e7d32; display: block; }
+    .lookup-status.err { background: #ffebee; color: #c62828; display: block; }
+    .lookup-status.loading { background: #e8eaf6; color: #3949ab; display: block; }
+    .filled-tag {
+      display: inline-block; background: #e8f5e9; color: #388e3c;
+      font-size: 11px; font-weight: 700; padding: 2px 7px;
+      border-radius: 10px; margin-left: 6px; vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span style="font-size:22px">🛍️</span>
+  <h1>メルカリ出品ヘルパー</h1>
+  <span style="font-size:10px;opacity:0.6;margin-right:4px">v2.6</span>
+  <button id="headerDraftBtn" onclick="switchView('drafts')" style="margin-left:auto;background:rgba(255,255,255,0.2);border:none;color:white;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">💾 下書き</button>
+</header>
+
+<div id="formView">
+<!-- アイテム種別タブ -->
+<div class="type-tabs-wrap">
+  <div class="type-tabs">
+    <button class="type-tab active" data-type="ワンピース" onclick="setItemType('ワンピース',this)">
+      <span class="tab-icon">👗</span>ワンピース
+    </button>
+    <button class="type-tab" data-type="スカート" onclick="setItemType('スカート',this)">
+      <span class="tab-icon">🩱</span>スカート
+    </button>
+    <button class="type-tab" data-type="トップス" onclick="setItemType('トップス',this)">
+      <span class="tab-icon">👚</span>トップス
+    </button>
+    <button class="type-tab" data-type="パンツ" onclick="setItemType('パンツ',this)">
+      <span class="tab-icon">👖</span>パンツ
+    </button>
+    <button class="type-tab" data-type="セットアップ" onclick="setItemType('セットアップ',this)">
+      <span class="tab-icon">👔</span>セットアップ
+    </button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- 管理番号 -->
+  <div class="card">
+    <div class="card-title">🔢 管理番号（スプレッドシート連携）</div>
+    <div class="mgmt-row">
+      <input type="text" id="mgmtNumber" placeholder="管理番号を入力" inputmode="numeric"
+             oninput="autoGenItemName()" onkeydown="if(event.key==='Enter')lookupSheet()">
+      <button class="btn-lookup" id="lookupBtn" onclick="lookupSheet()">検索</button>
+    </div>
+    <div class="lookup-status" id="lookupStatus"></div>
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <button onclick="debugSheet()" style="background:none;border:1px solid #ccc;border-radius:6px;padding:6px 10px;font-size:11px;color:#aaa;cursor:pointer;font-family:inherit">🔍 デバッグ</button>
+      <button onclick="clearSheetCache();showToast('キャッシュをクリアしました。次回検索時に再読み込みします。')" style="background:none;border:1px solid #ccc;border-radius:6px;padding:6px 10px;font-size:11px;color:#aaa;cursor:pointer;font-family:inherit">🔄 キャッシュ更新</button>
+    </div>
+    <div id="debugOut" style="margin-top:8px;font-size:11px;color:#666;background:#f5f5f5;border-radius:6px;padding:8px;display:none;word-break:break-all;line-height:1.6"></div>
+  </div>
+
+  <!-- 写真 -->
+  <div class="card">
+    <div class="card-title">📷 商品の写真</div>
+    <div class="photo-upload-area" onclick="document.getElementById('photoInput').click()">
+      <div style="font-size:32px;margin-bottom:6px">📸</div>
+      <div style="font-size:14px;font-weight:600">タップして写真を追加</div>
+      <div class="photo-count">0 / 20枚</div>
+    </div>
+    <input type="file" id="photoInput" multiple accept="image/*" onchange="handlePhotos(this)">
+    <div class="photo-preview" id="photoPreview"></div>
+  </div>
+
+  <!-- 商品名 -->
+  <div class="card">
+    <div class="card-title">✏️ 商品名（タイトル）</div>
+    <label>アイテム名<span class="opt">任意</span></label>
+    <input type="text" id="itemNameBase" placeholder="例：フラワープリントワンピース" oninput="autoGenItemName()">
+    <label style="margin-top:12px">商品名（自動生成）<span class="opt">任意</span></label>
+    <div style="display:flex;gap:8px;align-items:center">
+      <input type="text" id="itemName" placeholder="管理番号＋ブランド＋アイテム名" maxlength="40"
+             oninput="updateCharCount('itemName','nameCount',40)" style="flex:1">
+      <button onclick="autoGenItemName()" style="background:#eee;border:none;border-radius:8px;padding:10px;font-size:13px;cursor:pointer;white-space:nowrap">🔄 生成</button>
+    </div>
+    <div class="char-count"><span id="nameCount">0</span>/40文字</div>
+  </div>
+
+  <!-- テンプレート詳細入力 -->
+  <div class="card">
+    <div class="card-title">📋 説明文の内容を入力</div>
+
+    <label>ブランド（ローマ字・漢字）<span class="opt">任意</span><span class="filled-tag" id="brandTag" style="display:none">自動入力済み</span></label>
+    <input type="text" id="brand" placeholder="例：ZARA、ユニクロ、無印良品" oninput="autoGenDesc();autoGenItemName();document.getElementById('brandTag').style.display='none';debouncedAutofill()" onblur="autofillBrandKatakana()">
+    <label>ブランド（カタカナ）<span class="opt">任意</span></label>
+    <input type="text" id="brandKatakana" placeholder="例：ザラ、ユニクロ、ムジルシリョウヒン" oninput="onKanaInput()">
+    <button onclick="clearBrandMemory()" style="margin-top:6px;background:none;border:1px solid #ddd;border-radius:6px;padding:4px 10px;font-size:11px;color:#aaa;cursor:pointer;font-family:inherit">🗑 カタカナ記憶をリセット</button>
+
+    <label>○商品（商品の説明）<span class="opt">任意</span></label>
+    <textarea id="itemDetail" rows="3" placeholder="商品の詳細、特徴など" oninput="autoGenDesc()"></textarea>
+
+    <label>検索ワード<span class="opt">任意</span></label>
+    <input type="text" id="searchWord" placeholder="例：ワンピース 花柄 ブランド名" oninput="autoGenDesc()">
+
+    <label>表記サイズ<span class="opt">任意</span><span class="filled-tag" id="sizeTag" style="display:none">自動入力済み</span></label>
+    <input type="text" id="sizeLabel" placeholder="例：M、L、38、one size" oninput="autoGenDesc();document.getElementById('sizeTag').style.display='none'">
+
+    <!-- 採寸フィールド（カテゴリーで動的変更） -->
+    <div id="measureSection"></div>
+
+    <!-- 追加採寸 -->
+    <div id="extraMeasures"></div>
+    <button onclick="addExtraMeasure()" style="margin-top:10px;width:100%;background:#f5f5f5;border:1.5px dashed #ccc;border-radius:8px;padding:10px;font-size:13px;color:#888;cursor:pointer;font-family:inherit">＋ 採寸を追加（裄丈など）</button>
+
+    <label>カラー<span class="opt">任意</span></label>
+    <input type="text" id="color" placeholder="例：ブラック、オフホワイト、ネイビー" oninput="autoGenDesc()">
+
+    <label>素材<span class="opt">任意</span></label>
+    <input type="text" id="material" placeholder="例：ポリエステル100%、コットン90%・ポリウレタン10%" oninput="autoGenDesc()">
+  </div>
+
+  <!-- 説明文プレビュー -->
+  <div class="card">
+    <div class="desc-header">
+      <span class="desc-header-label">説明文<span class="req">必須</span></span>
+      <span id="descBadge" class="auto-badge">自動生成中</span>
+    </div>
+    <textarea id="description" rows="18" oninput="onDescManualEdit()"></textarea>
+    <div class="char-count"><span id="descCount">0</span>/1000文字</div>
+    <div class="desc-actions">
+      <button class="desc-btn btn-manual" onclick="switchToManual()">✏️ 手動編集モード</button>
+      <button class="desc-btn btn-reset" onclick="resetToAuto()">🔄 自動生成に戻す</button>
+    </div>
+  </div>
+
+  <!-- 状態 -->
+  <div class="card">
+    <div class="card-title">🏷️ 商品の状態</div>
+    <select id="condition" onchange="autoGenDesc()">
+      <option value="">選択してください</option>
+      <option>新品・未使用</option>
+      <option>未使用に近い</option>
+      <option selected>目立った傷や汚れなし</option>
+      <option>やや傷や汚れあり</option>
+      <option>傷や汚れあり</option>
+      <option>全体的に状態が悪い</option>
+    </select>
+  </div>
+
+</div><!-- /container -->
+</div><!-- /formView -->
+
+<!-- 下書き一覧ビュー -->
+<div id="draftsView" style="display:none">
+  <div style="max-width:680px;margin:0 auto;padding:16px 14px 100px">
+    <div style="display:flex;gap:8px;margin-bottom:14px">
+      <button onclick="exportDrafts()" style="flex:1;background:white;border:1.5px solid #e0e0e0;border-radius:8px;padding:9px;font-size:13px;font-weight:700;color:#555;cursor:pointer;font-family:inherit">📤 書き出し</button>
+      <label style="flex:1;margin:0">
+        <span style="display:block;background:white;border:1.5px solid #e0e0e0;border-radius:8px;padding:9px;font-size:13px;font-weight:700;color:#555;cursor:pointer;text-align:center">📥 読み込み</span>
+        <input type="file" accept=".json" onchange="importDrafts(this)" style="display:none">
+      </label>
+    </div>
+    <div id="draftsList"></div>
+  </div>
+</div>
+
+<!-- 下部ボタン -->
+<div class="submit-bar" id="formBar">
+  <button onclick="if(confirm('入力内容をリセットしますか？'))resetForm()" style="background:none;border:none;color:#bbb;font-size:22px;cursor:pointer;padding:0 4px;line-height:1" title="フォームをリセット">↺</button>
+  <button class="btn-save" onclick="saveDraft()">保存</button>
+  <button class="btn-mercari" onclick="goToMercari()">📋 コピー ＆ 出品する</button>
+</div>
+
+<!-- コピーモーダル -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalIfBg(event)">
+  <div class="modal">
+    <button class="close-btn" onclick="closeModal()">×</button>
+    <h2>📋 コピー</h2>
+    <p id="modalDesc" style="font-size:13px;color:#666;margin-bottom:4px">必要な項目をコピーして貼り付けてください</p>
+    <div class="copy-fields" id="copyFields"></div>
+  </div>
+</div>
+
+<script>
+// ===== ブランドカタカナ辞書 =====
+// ↓ここに追加すればスプシ自動入力時にカタカナが自動で入ります
+// 形式：'英語ブランド名': 'カタカナ',
+const BRAND_KANA_DICT = {
+  'ZARA':'ザラ','H&M':'エイチアンドエム','UNIQLO':'ユニクロ','GU':'ジーユー',
+  'GAP':'ギャップ','BEAMS':'ビームス','SHIPS':'シップス',
+  'URBAN RESEARCH':'アーバンリサーチ','JOURNAL STANDARD':'ジャーナルスタンダード',
+  'BAYFLOW':'ベイフロー','TOMORROWLAND':'トゥモローランド','IENA':'イエナ',
+  'UNITED ARROWS':'ユナイテッドアローズ','NOBLE':'ノーブル',
+  'SNIDEL':'スナイデル','FRAY ID':'フレイアイディー','TOCCA':'トッカ',
+  'ANAP':'アナップ','WEGO':'ウィゴー','LOWRYS FARM':'ローリーズファーム',
+  'GLOBAL WORK':'グローバルワーク','MERCURYDUO':'マーキュリーデュオ',
+  'MISCH MASCH':'ミッシュマッシュ','INGNI':'イング','DRWCYS':'ドロシーズ',
+  'ROPE':'ロペ','ROPE PICNIC':'ロペピクニック','KUMIKYOKU':'クミキョク',
+  'INDIVI':'インディヴィ','FOXEY':'フォクシー','ANAYI':'アナイ',
+  'ARMANI':'アルマーニ','GUCCI':'グッチ','PRADA':'プラダ',
+  'CHANEL':'シャネル','LOUIS VUITTON':'ルイヴィトン','HERMES':'エルメス',
+  'DIOR':'ディオール','BURBERRY':'バーバリー','CELINE':'セリーヌ',
+  'SAINT LAURENT':'サンローラン','VALENTINO':'ヴァレンティノ',
+  'VERSACE':'ヴェルサーチェ','FENDI':'フェンディ',
+  'BOTTEGA VENETA':'ボッテガヴェネタ','BALENCIAGA':'バレンシアガ',
+  'MONCLER':'モンクレール','CANADA GOOSE':'カナダグース',
+  'ACNE STUDIOS':'アクネストゥディオズ','COS':'コス','GANNI':'ガニー',
+  'SANDRO':'サンドロ','MAJE':'マジェ','ISABEL MARANT':'イザベルマラン',
+  'A.P.C.':'アーペーセー','APC':'アーペーセー','JACQUEMUS':'ジャックムス',
+  'AMI':'アミ','MAISON KITSUNE':'メゾンキツネ','KENZO':'ケンゾー',
+  'GIVENCHY':'ジバンシィ','LOEWE':'ロエベ','JIL SANDER':'ジルサンダー',
+  'THEORY':'セオリー','HELMUT LANG':'ヘルムートラング',
+  'RICK OWENS':'リックオウエンス','MAISON MARGIELA':'メゾンマルジェラ',
+  'COMME DES GARCONS':'コムデギャルソン','YOHJI YAMAMOTO':'ヨウジヤマモト',
+  'ISSEY MIYAKE':'イッセイミヤケ','SACAI':'サカイ','TOGA':'トーガ',
+  'HYKE':'ハイク','ENFOLD':'エンフォルド','MAME KUROGOUCHI':'マメクロゴウチ',
+  'UN3D':'アンスリード','GRACE CONTINENTAL':'グレースコンチネンタル',
+  'RALPH LAUREN':'ラルフローレン','POLO RALPH LAUREN':'ポロラルフローレン',
+  'TOMMY HILFIGER':'トミーヒルフィガー','CALVIN KLEIN':'カルバンクライン',
+  'KATE SPADE':'ケイトスペード','MICHAEL KORS':'マイケルコース',
+  'COACH':'コーチ','MARC JACOBS':'マークジェイコブス','DIESEL':'ディーゼル',
+  'LEVIS':'リーバイス',"LEVI'S":'リーバイス','ADIDAS':'アディダス',
+  'NIKE':'ナイキ','PUMA':'プーマ','NEW BALANCE':'ニューバランス',
+  'CONVERSE':'コンバース','VANS':'バンズ','REEBOK':'リーボック',
+  'UNDER ARMOUR':'アンダーアーマー','CHAMPION':'チャンピオン',
+  'FILA':'フィラ','LACOSTE':'ラコステ','FRED PERRY':'フレッドペリー',
+  'MANGO':'マンゴ','MASSIMO DUTTI':'マッシモドゥッティ',
+  'TOTEME':'トーテム','NANUSHKA':'ナヌーシュカ',
+  'LANVIN':'ランバン','BANANA REPUBLIC':'バナナリパブリック',
+  'J.CREW':'ジェイクルー','BANANA REPULIC':'バナナリパブリック',
+  // ビームス系
+  'BEAMS':'ビームス','BEAMS BOY':'ビームスボーイ','BEAMS HEART':'ビームスハート',
+  'Demi-Luxe BEAMS':'デミルクスビームス','DEMI-LUXE BEAMS':'デミルクスビームス',
+  'Ray BEAMS':'レイビームス','RAY BEAMS':'レイビームス',
+  'BEAMS LIGHTS':'ビームスライツ','BEAMS PLUS':'ビームスプラス',
+  // ユナイテッドアローズ系
+  'UNITED ARROWS':'ユナイテッドアローズ',
+  'UNITED ARROWS & SONS':'ユナイテッドアローズアンドサンズ',
+  'BEAUTY & YOUTH UNITED ARROWS':'ビューティアンドユースユナイテッドアローズ',
+  'B&Y UNITED ARROWS':'ビューティアンドユースユナイテッドアローズ',
+  // ストライプインターナショナル系
+  'EARTH MUSIC & ECOLOGY':'アースミュージックアンドエコロジー',
+  'CHILD WOMAN':'チャイルドウーマン',
+  // その他日本ブランド
+  'MARIHA':'マリハ','AMERI':'アメリ','AMERI VINTAGE':'アメリヴィンテージ',
+  'CELFORD':'セルフォード','MELA PURPURE':'メラピュルピュル',
+  'AULA AILA':'アウラアイラ','DRAWER':'ドロワー','CLANE':'クラネ',
+  'YLEVE':'イレーヴ','MACPHEE':'マカフィー','IENA SLOBE':'イエナスローブ',
+  'SLOBE IENA':'スローブイエナ','ESTNATION':'エストネーション',
+  'PLST':'プラステ','STUNNING LURE':'スタニングルアー',
+  'NATURAL BEAUTY BASIC':'ナチュラルビューティーベーシック',
+  'NATURAL BEAUTY':'ナチュラルビューティー',
+  'PROPORTION BODY DRESSING':'プロポーションボディドレッシング',
+  'PROPORTION':'プロポーション',
+  'JILL BY JILLSTUART':'ジルバイジルスチュアート',
+  'JILL STUART':'ジルスチュアート','JILLSTUART':'ジルスチュアート',
+  'TOMORROWLAND':'トゥモローランド','BALLSEY':'ボールジィ',
+  'CAST':'キャスト','CAST COLON':'キャストコロン',
+  'INED':'イネド','COUP DE CHANCE':'クードシャンス',
+  'NOLLEY S':'ノーリーズ',"NOLLEY'S":'ノーリーズ',
+  'QUEENS COURT':'クイーンズコート','CLEAR IMPRESSION':'クリアインプレッション',
+  'PATTERN TORSO':'パターントルソー','OPAQUE':'オペーク',
+  'OPAQUE CLIP':'オペークドットクリップ',
+  'ALLUREVILLE':'アルアバイル','allureville':'アルアバイル',
+  'WHIM GAZETTE':'ウィムガゼット','Whim Gazette':'ウィムガゼット',
+  'PLAGE':'プラージュ','Plage':'プラージュ',
+  'THE SUIT COMPANY':'ザ・スーツカンパニー',
+};
+
+let autofillTimer = null;
+function debouncedAutofill() {
+  clearTimeout(autofillTimer);
+  autofillTimer = setTimeout(autofillBrandKatakana, 600);
+}
+
+// ===== ブランド記憶（ローカルストレージで学習） =====
+function getBrandMemory() {
+  try { return JSON.parse(localStorage.getItem('brand_kana_memory') || '{}'); } catch(e) { return {}; }
+}
+function clearBrandMemory() {
+  if (!confirm('カタカナの記憶をすべてリセットしますか？')) return;
+  localStorage.removeItem('brand_kana_memory');
+  showToast('カタカナ記憶をリセットしました');
+}
+
+function resetAllData() {
+  if (!confirm('下書き・カタカナ記憶・スプシキャッシュをすべて削除しますか？\nこの操作は元に戻せません。')) return;
+  localStorage.removeItem('mercari_drafts');
+  localStorage.removeItem('brand_kana_memory');
+  localStorage.removeItem('mercari_sheet_cache');
+  sheetCache = null;
+  showToast('全データをリセットしました');
+  renderDraftsList();
+}
+
+function saveBrandMemory(brand, kana) {
+  if (!brand || !kana) return;
+  const mem = getBrandMemory();
+  mem[brand.toUpperCase()] = kana;
+  try { localStorage.setItem('brand_kana_memory', JSON.stringify(mem)); } catch(e) {}
+}
+
+function autofillBrandKatakana() {
+  const brandEl = document.getElementById('brand');
+  const kanaEl  = document.getElementById('brandKatakana');
+  if (!brandEl || !kanaEl) return;
+  const key = brandEl.value.trim().toUpperCase();
+  if (!key) return;
+
+  // すでにカタカナが入っている場合は何もしない
+  if (kanaEl.value.trim()) return;
+
+  // 1. 記憶から検索（過去に自分で入力したもの優先）
+  const mem = getBrandMemory();
+  const fromMem = mem[key];
+  if (fromMem) {
+    kanaEl.value = fromMem;
+    autoGenDesc(); autoGenItemName();
+    showToast(`カタカナ自動入力（記憶）: ${fromMem}`);
+    return;
+  }
+
+  // 2. 辞書から検索
+  const kana = BRAND_KANA_DICT[key];
+  if (kana) {
+    kanaEl.value = kana;
+    autoGenDesc(); autoGenItemName();
+    showToast(`カタカナ自動入力: ${kana}`);
+  }
+}
+
+// カタカナ欄を手動で変えたら記憶に保存
+function onKanaInput() {
+  autoGenDesc(); autoGenItemName();
+  const brand = (document.getElementById('brand')?.value || '').trim().toUpperCase();
+  const kana  = (document.getElementById('brandKatakana')?.value || '').trim();
+  if (brand && kana) saveBrandMemory(brand, kana);
+}
+
+// ===== アイテム種別設定 =====
+const ITEM_TYPES = {
+  'ワンピース': {
+    fields: [
+      { id: 'shoulder', label: '肩幅', placeholder: '36' },
+      { id: 'width',    label: '身幅', placeholder: '46' },
+      { id: 'sleeve',   label: '袖丈', placeholder: '58' },
+      { id: 'length',   label: '着丈', placeholder: '110' },
+    ],
+    getMeasLine: (v) => `肩幅${v.shoulder||'　'}／身幅${v.width||'　'}／袖丈${v.sleeve||'　'}／着丈${v.length||'　'}(cm）`
+  },
+  'スカート': {
+    fields: [
+      { id: 'waist',  label: 'ウエスト', placeholder: '72' },
+      { id: 'length', label: '着丈',     placeholder: '70' },
+    ],
+    getMeasLine: (v) => `ウエスト${v.waist||'　'}／着丈${v.length||'　'}(cm）`
+  },
+  'トップス': {
+    fields: [
+      { id: 'shoulder', label: '肩幅', placeholder: '36' },
+      { id: 'width',    label: '身幅', placeholder: '46' },
+      { id: 'sleeve',   label: '袖丈', placeholder: '58' },
+      { id: 'length',   label: '着丈', placeholder: '60' },
+    ],
+    getMeasLine: (v) => `肩幅${v.shoulder||'　'}／身幅${v.width||'　'}／袖丈${v.sleeve||'　'}／着丈${v.length||'　'}(cm）`
+  },
+  'パンツ': {
+    fields: [
+      { id: 'waist',  label: 'ウエスト', placeholder: '72' },
+      { id: 'rise',   label: '股上',     placeholder: '28' },
+      { id: 'inseam', label: '股下',     placeholder: '75' },
+      { id: 'thigh',  label: '渡り幅',   placeholder: '30' },
+      { id: 'total',  label: '総丈',     placeholder: '100' },
+    ],
+    getMeasLine: (v) => `ウエスト${v.waist||'　'}／股上${v.rise||'　'}／股下${v.inseam||'　'}／渡り幅${v.thigh||'　'}／総丈${v.total||'　'}(cm）`
+  },
+  'セットアップ': {
+    topFields: [
+      { id: 'top_shoulder', label: '肩幅', placeholder: '36' },
+      { id: 'top_width',    label: '身幅', placeholder: '46' },
+      { id: 'top_sleeve',   label: '袖丈', placeholder: '58' },
+      { id: 'top_length',   label: '着丈', placeholder: '60' },
+    ],
+    btmSkirtFields: [
+      { id: 'btm_waist',  label: 'ウエスト', placeholder: '72' },
+      { id: 'btm_length', label: '着丈',     placeholder: '70' },
+    ],
+    btmPantsFields: [
+      { id: 'btm_waist',  label: 'ウエスト', placeholder: '72' },
+      { id: 'btm_rise',   label: '股上',     placeholder: '28' },
+      { id: 'btm_inseam', label: '股下',     placeholder: '75' },
+      { id: 'btm_thigh',  label: '渡り幅',   placeholder: '30' },
+      { id: 'btm_total',  label: '総丈',     placeholder: '100' },
+    ],
+    getMeasLine: (v, btmType) => {
+      const top = `【トップス】肩幅${v.top_shoulder||'　'}／身幅${v.top_width||'　'}／袖丈${v.top_sleeve||'　'}／着丈${v.top_length||'　'}(cm）`;
+      const btm = btmType === 'pants'
+        ? `【パンツ】ウエスト${v.btm_waist||'　'}／股上${v.btm_rise||'　'}／股下${v.btm_inseam||'　'}／渡り幅${v.btm_thigh||'　'}／総丈${v.btm_total||'　'}(cm）`
+        : `【スカート】ウエスト${v.btm_waist||'　'}／着丈${v.btm_length||'　'}(cm）`;
+      return top + '\n' + btm;
+    }
+  }
+};
+
+let currentType = 'ワンピース';
+let setupBtmType = 'skirt'; // 'skirt' or 'pants'
+let descAutoMode = true;
+
+// ===== アイテム種別切り替え =====
+function setItemType(type, btn) {
+  currentType = type;
+  document.querySelectorAll('.type-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderMeasureSection();
+  autoGenDesc();
+}
+
+function renderMeasureSection() {
+  const sec = document.getElementById('measureSection');
+  const cfg = ITEM_TYPES[currentType];
+
+  if (currentType === 'セットアップ') {
+    sec.innerHTML = `
+      <label>採寸<span class="opt">任意</span></label>
+      <div style="margin-bottom:10px">
+        <div class="btm-type-tabs">
+          <button class="btm-tab ${setupBtmType==='skirt'?'active':''}" onclick="setBtmType('skirt',this)">スカート</button>
+          <button class="btm-tab ${setupBtmType==='pants'?'active':''}" onclick="setBtmType('pants',this)">パンツ</button>
+        </div>
+      </div>
+      <div class="section-divider">── トップス ──</div>
+      <div class="measure-grid" id="topGrid"></div>
+      <div class="section-divider" style="margin-top:12px">── ボトムス ──</div>
+      <div class="measure-grid" id="btmGrid"></div>
+    `;
+    renderSetupFields();
+  } else {
+    const notation = cfg.getMeasLine({});
+    sec.innerHTML = `
+      <label>採寸<span class="opt">任意</span> <span style="font-size:11px;color:#aaa;font-weight:400">${getNotation()}</span></label>
+      <div class="measure-grid" id="mainGrid"></div>
+    `;
+    const grid = document.getElementById('mainGrid');
+    cfg.fields.forEach(f => {
+      grid.appendChild(makeMeasureField(f));
+    });
+  }
+}
+
+function getNotation() {
+  const cfg = ITEM_TYPES[currentType];
+  if (currentType === 'セットアップ') return '';
+  if (currentType === 'スカート') return 'ウエスト／ヒップ／着丈';
+  if (currentType === 'パンツ') return 'ウエスト／ヒップ／股上／股下／渡り幅';
+  return '肩幅／身幅／袖丈／着丈';
+}
+
+function renderSetupFields() {
+  const topGrid = document.getElementById('topGrid');
+  const btmGrid = document.getElementById('btmGrid');
+  if (!topGrid || !btmGrid) return;
+  topGrid.innerHTML = '';
+  btmGrid.innerHTML = '';
+  ITEM_TYPES['セットアップ'].topFields.forEach(f => topGrid.appendChild(makeMeasureField(f)));
+  const btmFields = setupBtmType === 'pants'
+    ? ITEM_TYPES['セットアップ'].btmPantsFields
+    : ITEM_TYPES['セットアップ'].btmSkirtFields;
+  btmFields.forEach(f => btmGrid.appendChild(makeMeasureField(f)));
+}
+
+function setBtmType(type, btn) {
+  setupBtmType = type;
+  document.querySelectorAll('.btm-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderSetupFields();
+  autoGenDesc();
+}
+
+function makeMeasureField(f) {
+  const wrap = document.createElement('div');
+  wrap.className = 'measure-field';
+  wrap.innerHTML = `
+    <label>${f.label}</label>
+    <input type="text" id="${f.id}" inputmode="decimal" placeholder="${f.placeholder}"
+           oninput="autoGenDesc();scheduleFocusNext(this)" autocomplete="off"
+           onkeydown="if(event.key==='Enter'){event.preventDefault();clearTimeout(_advanceTimer);focusNextMeasure(this)}">
+    <div class="measure-unit">cm</div>
+  `;
+  return wrap;
+}
+
+function focusNextMeasure(el) {
+  const all = Array.from(document.querySelectorAll('.measure-field input, #extraMeasures input[data-val]'));
+  const idx = all.indexOf(el);
+  if (idx !== -1 && idx + 1 < all.length) all[idx + 1].focus();
+}
+
+// iOSでEnterが使えないため、入力が1秒止まったら自動的に次へ進む
+let _advanceTimer = null;
+function scheduleFocusNext(el) {
+  clearTimeout(_advanceTimer);
+  _advanceTimer = setTimeout(() => {
+    if (el.value.trim()) focusNextMeasure(el);
+  }, 900);
+}
+
+// ===== 追加採寸 =====
+let extraMeasureCount = 0;
+function addExtraMeasure() {
+  extraMeasureCount++;
+  const id = 'extra_' + extraMeasureCount;
+  const div = document.createElement('div');
+  div.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:8px';
+  div.innerHTML = `
+    <input type="text" data-label="${id}" placeholder="項目名（例：裄丈）"
+           style="width:100px;flex-shrink:0;font-size:14px"
+           oninput="autoGenDesc()">
+    <input type="text" data-val="${id}" inputmode="decimal" placeholder="0"
+           style="flex:1;text-align:center;font-size:16px;font-weight:700"
+           oninput="autoGenDesc();scheduleFocusNext(this)"
+           onkeydown="if(event.key==='Enter'){event.preventDefault();clearTimeout(_advanceTimer);focusNextMeasure(this)}">
+    <span style="font-size:11px;color:#aaa">cm</span>
+    <button onclick="this.parentElement.remove();autoGenDesc()"
+            style="background:#ffebee;border:none;border-radius:6px;padding:6px 10px;color:#e53935;cursor:pointer;font-size:13px">✕</button>
+  `;
+  document.getElementById('extraMeasures').appendChild(div);
+}
+
+function getExtraMeasures() {
+  const results = [];
+  document.querySelectorAll('#extraMeasures > div').forEach(div => {
+    const labelEl = div.querySelector('[data-label]');
+    const valEl = div.querySelector('[data-val]');
+    if (labelEl && valEl && labelEl.value.trim() && valEl.value.trim()) {
+      results.push({ label: labelEl.value.trim(), val: valEl.value.trim() });
+    }
+  });
+  return results;
+}
+
+// ===== 採寸値取得 =====
+function getMeasValues() {
+  const v = {};
+  const allIds = [
+    'shoulder','width','sleeve','length',
+    'waist','hip','rise','inseam','thigh','total',
+    'top_shoulder','top_width','top_sleeve','top_length',
+    'btm_waist','btm_hip','btm_length','btm_rise','btm_inseam','btm_thigh','btm_total'
+  ];
+  allIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) v[id] = el.value.trim();
+  });
+  return v;
+}
+
+// ===== 商品名自動生成 =====
+function autoGenItemName() {
+  const num   = (document.getElementById('mgmtNumber')?.value || '').trim();
+  const kana  = (document.getElementById('brandKatakana')?.value || '').trim();
+  const base  = (document.getElementById('itemNameBase')?.value || '').trim();
+  const parts = [num, kana, base].filter(Boolean);
+  const name  = parts.join(' ').substring(0, 40);
+  const el = document.getElementById('itemName');
+  if (el) { el.value = name; updateCharCount('itemName','nameCount',40); }
+}
+
+// ===== テンプレート生成 =====
+function generateTemplate() {
+  const brand        = (document.getElementById('brand')?.value || '').trim();
+  const brandKatakana= (document.getElementById('brandKatakana')?.value || '').trim();
+  const brandLine    = brand + (brandKatakana ? '（' + brandKatakana + '）' : '');
+  const itemDetail   = (document.getElementById('itemDetail')?.value || '').trim();
+  const searchWord   = (document.getElementById('searchWord')?.value || '').trim();
+  const itemNameBase = (document.getElementById('itemNameBase')?.value || '').trim();
+  const sizeLabel    = (document.getElementById('sizeLabel')?.value || '').trim();
+  const color        = (document.getElementById('color')?.value || '').trim();
+  const material     = (document.getElementById('material')?.value || '').trim();
+  const v            = getMeasValues();
+  const extra        = getExtraMeasures();
+
+  let measLine = '';
+  const cfg = ITEM_TYPES[currentType];
+  if (currentType === 'セットアップ') {
+    measLine = cfg.getMeasLine(v, setupBtmType);
+  } else {
+    measLine = cfg.getMeasLine(v);
+  }
+  if (extra.length > 0) {
+    measLine += '／' + extra.map(e => `${e.label}${e.val}`).join('／');
+  }
+
+  return `お得なフォロー割あります♩
+詳しくはプロフィールをご覧ください！
+
+
+○商品
+${itemDetail}
+
+↓をネットで検索していただくと着用画像がご覧いただけます◎
+「${[brand, itemNameBase].filter(Boolean).join('　')}」
+
+
+○ブランド
+${brandLine}
+
+
+○サイズ
+表記サイズ：${sizeLabel}
+${measLine}
+
+※素人平置き採寸のため、多少の誤差はご了承ください。
+
+
+○カラー
+${color}
+
+
+○素材
+${material}
+
+
+○状態
+目立った傷や汚れ等なく、まだまたまご使用いただけるお品です。
+
+※状態はあくまで主観です。全ての細かいダメージを表現しきることはできませんので、神経質な方は購入をお控えください
+
+
+○配送
+簡易包装にて1〜2日程度で発送いたします。
+仕事の都合で遅れる場合がございますのでご了承ください。
+
+
+○注意点
+・発送はコンパクトに折畳ませて頂きます。畳みジワはご容赦くださいm(_ _)m
+・万が一、不具合がございましたら、必ず【評価の前】にご連絡ください。早急に相応の対応をさせていただきます。
+
+
+
+ご不明点があればお気軽にお問い合わせください(^_^)★
+
+#momochanの古着`;
+}
+
+// ===== 説明文自動生成 =====
+function autoGenDesc() {
+  if (!descAutoMode) return;
+  const desc = document.getElementById('description');
+  const text = generateTemplate();
+  desc.value = text;
+  document.getElementById('descCount').textContent = text.length;
+}
+
+function onDescManualEdit() {
+  descAutoMode = false;
+  document.getElementById('descBadge').className = 'manual-badge';
+  document.getElementById('descBadge').textContent = '手動編集中';
+  document.getElementById('description').classList.add('manual-mode');
+  const len = document.getElementById('description').value.length;
+  document.getElementById('descCount').textContent = len;
+}
+
+function switchToManual() {
+  descAutoMode = false;
+  document.getElementById('descBadge').className = 'manual-badge';
+  document.getElementById('descBadge').textContent = '手動編集中';
+  document.getElementById('description').classList.add('manual-mode');
+  document.getElementById('description').focus();
+  showToast('手動編集モードに切り替えました');
+}
+
+function resetToAuto() {
+  descAutoMode = true;
+  document.getElementById('descBadge').className = 'auto-badge';
+  document.getElementById('descBadge').textContent = '自動生成中';
+  document.getElementById('description').classList.remove('manual-mode');
+  autoGenDesc();
+  showToast('自動生成に戻しました');
+}
+
+// ===== 写真 =====
+let photoFiles = [];
+
+function handlePhotos(input) {
+  const files = Array.from(input.files);
+  const remaining = 20 - photoFiles.length;
+  photoFiles = photoFiles.concat(files.slice(0, remaining));
+  renderPhotos();
+  input.value = '';
+}
+
+function renderPhotos() {
+  const preview = document.getElementById('photoPreview');
+  preview.innerHTML = '';
+  const countEl = document.querySelector('.photo-count');
+  if (countEl) countEl.textContent = `${photoFiles.length} / 20枚`;
+  photoFiles.forEach((file, i) => {
+    const url = URL.createObjectURL(file);
+    const wrap = document.createElement('div');
+    wrap.className = 'photo-thumb-wrap';
+    wrap.innerHTML = `<img src="${url}" class="photo-thumb">
+      <button class="photo-thumb-del" onclick="removePhoto(${i})">×</button>`;
+    preview.appendChild(wrap);
+  });
+}
+
+function removePhoto(i) {
+  photoFiles.splice(i, 1);
+  renderPhotos();
+}
+
+// ===== 文字数カウント =====
+function updateCharCount(inputId, countId, max) {
+  document.getElementById(countId).textContent = document.getElementById(inputId).value.length;
+}
+
+// ===== データ収集 =====
+function collectData() {
+  const g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  return {
+    itemType:      currentType,
+    setupBtmType,
+    mgmtNumber:    g('mgmtNumber'),
+    itemNameBase:  g('itemNameBase'),
+    itemName:      g('itemName'),
+    description:   g('description'),
+    brand:         g('brand'),
+    brandKatakana: g('brandKatakana'),
+    itemDetail:    g('itemDetail'),
+    searchWord:    g('searchWord'),
+    sizeLabel:     g('sizeLabel'),
+    color:         g('color'),
+    material:      g('material'),
+    measurements:  getMeasValues(),
+    condition:     g('condition'),
+    savedAt:       new Date().toISOString()
+  };
+}
+
+// ===== バリデーション =====
+function validate(data) {
+  if (!data.description) return '説明文を入力してください';
+  return null;
+}
+
+// ===== 下書き保存 =====
+function saveDraft() {
+  try {
+    const data = collectData();
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem('mercari_drafts') || '[]'); } catch(e) {}
+    drafts.unshift(data);
+    if (drafts.length > 50) drafts = drafts.slice(0, 50);
+    localStorage.setItem('mercari_drafts', JSON.stringify(drafts));
+    showToast('下書きを保存しました ✓');
+    setTimeout(() => resetForm(), 800);
+  } catch(e) {
+    alert('保存エラー: ' + e.message);
+  }
+}
+
+function resetForm() {
+  // テキスト系クリア
+  const clearIds = [
+    'mgmtNumber','itemNameBase','itemName','brand','brandKatakana',
+    'itemDetail','searchWord','sizeLabel','color','material'
+  ];
+  clearIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  // 採寸クリア
+  document.querySelectorAll('.measure-field input, #extraMeasures input').forEach(el => el.value = '');
+  document.getElementById('extraMeasures').innerHTML = '';
+  extraMeasureCount = 0;
+  // 状態をデフォルトに
+  const cond = document.getElementById('condition');
+  if (cond) cond.value = '目立った傷や汚れなし';
+  // アイテム種別をリセット
+  currentType = 'ワンピース';
+  document.querySelectorAll('.type-tab').forEach(t => t.classList.remove('active'));
+  const firstTab = document.querySelector('.type-tab');
+  if (firstTab) firstTab.classList.add('active');
+  renderMeasureSection();
+  // 写真クリア
+  photoFiles = [];
+  renderPhotos();
+  // 説明文リセット
+  descAutoMode = true;
+  document.getElementById('descBadge').className = 'auto-badge';
+  document.getElementById('descBadge').textContent = '自動生成中';
+  document.getElementById('description').classList.remove('manual-mode');
+  autoGenDesc();
+  updateCharCount('itemName','nameCount',40);
+  // ルックアップステータスクリア
+  const status = document.getElementById('lookupStatus');
+  if (status) { status.className = 'lookup-status'; status.textContent = ''; }
+}
+
+function switchView(view) {
+  const isForm = view === 'form';
+  document.getElementById('formView').style.display    = isForm ? '' : 'none';
+  document.getElementById('draftsView').style.display  = isForm ? 'none' : '';
+  document.getElementById('formBar').style.display     = isForm ? '' : 'none';
+  document.querySelector('.type-tabs-wrap').style.display = isForm ? '' : 'none';
+  document.getElementById('headerDraftBtn').textContent = isForm ? '💾 下書き' : '← 出品フォーム';
+  document.getElementById('headerDraftBtn').onclick = isForm
+    ? () => switchView('drafts')
+    : () => switchView('form');
+  if (!isForm) renderDraftsList();
+}
+
+function renderDraftsList() {
+  let drafts = [];
+  try { drafts = JSON.parse(localStorage.getItem('mercari_drafts') || '[]'); } catch(e) {}
+  const el = document.getElementById('draftsList');
+  if (drafts.length === 0) {
+    el.innerHTML = '<p style="color:#aaa;text-align:center;padding:30px 0">下書きがありません</p>';
+    return;
+  }
+  el.innerHTML = drafts.map((d, i) => {
+    const date = d.savedAt ? new Date(d.savedAt).toLocaleString('ja-JP') : '';
+    const name = d.itemName || d.itemNameBase || '（商品名なし）';
+    const desc = (d.description || '').replace(/\n/g,' ').substring(0, 60);
+    return `<div style="border:1px solid #f0f0f0;border-radius:10px;padding:12px;margin-bottom:10px">
+      <div style="font-size:11px;color:#aaa;margin-bottom:4px">${date}　${d.itemType||''}</div>
+      <div style="font-size:15px;font-weight:700;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${name}</div>
+      <div style="font-size:12px;color:#888;margin-bottom:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${desc}</div>
+      <div style="display:flex;gap:8px">
+        <button onclick="applyDraftAt(${i})" style="flex:1;background:#ff4757;color:white;border:none;border-radius:8px;padding:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">読み込む</button>
+        <button onclick="deleteDraftAt(${i})" style="background:#f5f5f5;color:#888;border:none;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit">削除</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function applyDraftAt(i) {
+  let drafts = [];
+  try { drafts = JSON.parse(localStorage.getItem('mercari_drafts') || '[]'); } catch(e) {}
+  const data = drafts[i];
+  if (!data) return;
+
+  switchView('form');
+  if (data.itemType) {
+    const tab = document.querySelector(`.type-tab[data-type="${data.itemType}"]`);
+    if (tab) { currentType = data.itemType; setItemType(data.itemType, tab); }
+  }
+  if (data.setupBtmType) setupBtmType = data.setupBtmType;
+
+  const setVal = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
+  setVal('mgmtNumber',    data.mgmtNumber);
+  setVal('itemNameBase',  data.itemNameBase);
+  setVal('itemName',      data.itemName);
+  setVal('brand',         data.brand);
+  setVal('brandKatakana', data.brandKatakana);
+  setVal('itemDetail',    data.itemDetail);
+  setVal('searchWord',    data.searchWord);
+  setVal('sizeLabel',     data.sizeLabel);
+  setVal('color',         data.color);
+  setVal('material',      data.material);
+  setVal('condition',     data.condition);
+  if (data.measurements) {
+    Object.entries(data.measurements).forEach(([id, val]) => setVal(id, val));
+  }
+  updateCharCount('itemName', 'nameCount', 40);
+  autoGenDesc();
+  showToast('下書きを読み込みました ✓');
+}
+
+function deleteDraftAt(i) {
+  let drafts = [];
+  try { drafts = JSON.parse(localStorage.getItem('mercari_drafts') || '[]'); } catch(e) {}
+  drafts.splice(i, 1);
+  localStorage.setItem('mercari_drafts', JSON.stringify(drafts));
+  renderDraftsList();
+}
+
+function exportDrafts() {
+  const drafts = localStorage.getItem('mercari_drafts') || '[]';
+  const blob = new Blob([drafts], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `mercari_drafts_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('下書きを書き出しました');
+}
+
+function importDrafts(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      if (!Array.isArray(imported)) throw new Error();
+      let existing = [];
+      try { existing = JSON.parse(localStorage.getItem('mercari_drafts') || '[]'); } catch(e) {}
+      const merged = [...imported, ...existing].slice(0, 50);
+      localStorage.setItem('mercari_drafts', JSON.stringify(merged));
+      renderDraftsList();
+      showToast(`${imported.length}件の下書きを読み込みました`);
+    } catch(e) {
+      alert('ファイルが正しくありません');
+    }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+// ===== 下書き読み込み =====
+function showDraftBanner() {
+  const saved = localStorage.getItem('mercari_draft_load');
+  if (!saved) return;
+  let data;
+  try { data = JSON.parse(saved); } catch(e) { return; }
+  const date = data.savedAt ? new Date(data.savedAt).toLocaleString('ja-JP') : '';
+  const banner = document.createElement('div');
+  banner.id = 'draftBanner';
+  banner.style.cssText = 'background:#fff3cd;border-bottom:1px solid #ffc107;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;font-size:13px;gap:10px;flex-wrap:wrap';
+  banner.innerHTML = `<span>💾 下書きがあります（${date}）</span>
+    <div style="display:flex;gap:8px">
+      <button onclick="applyDraft()" style="background:#ff4757;color:white;border:none;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer">読み込む</button>
+      <button onclick="this.closest('#draftBanner').remove()" style="background:#eee;border:none;border-radius:8px;padding:6px 14px;font-size:13px;cursor:pointer">×</button>
+    </div>`;
+  document.body.insertBefore(banner, document.body.firstChild);
+}
+
+function applyDraft() {
+  const saved = localStorage.getItem('mercari_draft_load');
+  if (!saved) return;
+  localStorage.removeItem('mercari_draft_load');
+  let data;
+  try { data = JSON.parse(saved); } catch(e) { return; }
+
+  const banner = document.getElementById('draftBanner');
+  if (banner) banner.remove();
+
+  if (data.itemType) {
+    const tab = document.querySelector(`.type-tab[data-type="${data.itemType}"]`);
+    if (tab) { currentType = data.itemType; setItemType(data.itemType, tab); }
+  }
+  if (data.setupBtmType) setupBtmType = data.setupBtmType;
+
+  const setVal = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
+  setVal('mgmtNumber',    data.mgmtNumber);
+  setVal('itemNameBase',  data.itemNameBase);
+  setVal('itemName',      data.itemName);
+  setVal('brand',         data.brand);
+  setVal('brandKatakana', data.brandKatakana);
+  setVal('itemDetail',    data.itemDetail);
+  setVal('searchWord',    data.searchWord);
+  setVal('sizeLabel',     data.sizeLabel);
+  setVal('color',         data.color);
+  setVal('material',      data.material);
+  setVal('condition',     data.condition);
+
+  if (data.measurements) {
+    Object.entries(data.measurements).forEach(([id, val]) => setVal(id, val));
+  }
+  updateCharCount('itemName', 'nameCount', 40);
+  autoGenDesc();
+  showToast('下書きを読み込みました ✓');
+}
+
+// ===== メルカリへ =====
+function goToMercari() {
+  const data = collectData();
+  const err = validate(data);
+  if (err) { alert(err); return; }
+
+  const payload = JSON.stringify({
+    itemName: data.itemName,
+    description: data.description,
+    price: data.price,
+    condition: data.condition
+  });
+  const mercariUrl = 'https://jp.mercari.com/sell/create#__mh=' + encodeURIComponent(payload);
+
+  buildCopyFields(data, mercariUrl);
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+// ===== ブックマークレット =====
+function generateBookmarkletCode(data) {
+  const d = JSON.stringify(data);
+  return `(function(){
+var data=${d};
+function setReact(el,v){
+  try{
+    var proto=el.tagName==='TEXTAREA'?window.HTMLTextAreaElement.prototype:window.HTMLInputElement.prototype;
+    var setter=Object.getOwnPropertyDescriptor(proto,'value').set;
+    setter.call(el,v);
+  }catch(e){el.value=v;}
+  el.dispatchEvent(new Event('focus',{bubbles:true}));
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  el.dispatchEvent(new Event('change',{bubbles:true}));
+  el.dispatchEvent(new Event('blur',{bubbles:true}));
+}
+var filled=[];
+var nameEl=document.querySelector('input[name="name"]');
+if(nameEl&&data.itemName){setReact(nameEl,data.itemName);filled.push('商品名');}
+var descEl=document.querySelector('textarea[name="description"]');
+if(descEl&&data.description){setReact(descEl,data.description);filled.push('説明文');}
+var priceEl=document.querySelector('input[name="price"],input[data-testid="price-text-input"]');
+if(priceEl&&data.price){setReact(priceEl,String(data.price));filled.push('価格');}
+if(filled.length){
+  alert('✅ 自動入力完了！\\n入力項目: '+filled.join(' / ')+'\\n\\n手動で入力が必要:\\n写真 / カテゴリー / 商品の状態 / 配送方法');
+}else{
+  alert('❌ 入力できませんでした。メルカリの出品ページ(jp.mercari.com/sell/create)で実行してください。');
+}
+})()`.replace(/\n/g,'');
+}
+
+// ===== コピー欄 =====
+function buildCopyFields(data, mercariUrl) {
+  const desc = document.getElementById('modalDesc');
+  if (desc) desc.textContent = '各項目をコピーしてメルカリアプリに貼り付けてください';
+
+  const fields = [
+    { name: '商品名',   val: data.itemName },
+    { name: '商品の状態', val: data.condition },
+    { name: '商品の説明', val: data.description },
+  ].filter(f => f.val);
+
+  const container = document.getElementById('copyFields');
+  container.innerHTML = '';
+  fields.forEach(f => {
+    const row = document.createElement('div');
+    row.className = 'copy-row';
+    const preview = f.val.replace(/\n/g,'↵').substring(0,50) + (f.val.length > 50 ? '…' : '');
+    row.innerHTML = `<span class="field-name">${f.name}</span>
+      <span class="field-val">${preview}</span>
+      <button onclick="copyText(this,'${escJs(f.val)}')">コピー</button>`;
+    container.appendChild(row);
+  });
+
+}
+
+function escJs(s) {
+  return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,'\\n').replace(/\r/g,'');
+}
+
+function copyText(btn, text) {
+  navigator.clipboard.writeText(text.replace(/\\n/g,'\n')).then(() => {
+    btn.textContent = '✓ 完了'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'コピー'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+// ===== ブックマークURL コピー =====
+function copyBookmarkletUrl() {
+  const link = document.getElementById('bookmarkletLink');
+  const url = link.href;
+  navigator.clipboard.writeText(url).then(() => {
+    const btn = document.getElementById('copyBmBtn');
+    btn.textContent = '✅ コピーしました！';
+    setTimeout(() => btn.textContent = '📋 ブックマーク用URLをコピー', 2000);
+  });
+}
+
+// ===== スクリプトダウンロード =====
+function downloadScript() {
+  const src = `// ==UserScript==
+// @name         メルカリ出品ヘルパー 自動入力
+// @namespace    https://jp.mercari.com/
+// @version      2.0
+// @description  メルカリ出品ヘルパーアプリからのデータを自動入力します
+// @match        https://jp.mercari.com/sell/create*
+// @grant        none
+// @run-at       document-start
+// ==/UserScript==
+
+(function() {
+  'use strict';
+
+  var data = null;
+  try {
+    if (window.name && window.name.startsWith('{')) {
+      data = JSON.parse(window.name);
+      window.name = '';
+    }
+  } catch(e) {}
+
+  if (!data) return;
+
+  function setReact(el, v) {
+    try {
+      var proto = el.tagName === 'TEXTAREA'
+        ? window.HTMLTextAreaElement.prototype
+        : window.HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+    } catch(e) { el.value = v; }
+    el.dispatchEvent(new Event('focus',  { bubbles: true }));
+    el.dispatchEvent(new Event('input',  { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    el.dispatchEvent(new Event('blur',   { bubbles: true }));
+  }
+
+  function tryFill() {
+    var filled = [];
+    var nameEl  = document.querySelector('input[name="name"]');
+    var descEl  = document.querySelector('textarea[name="description"]');
+    var priceEl = document.querySelector('input[name="price"], input[data-testid="price-text-input"]');
+
+    if (nameEl  && data.itemName)    { setReact(nameEl,  data.itemName);      filled.push('商品名'); }
+    if (descEl  && data.description) { setReact(descEl,  data.description);   filled.push('説明文'); }
+    if (priceEl && data.price)       { setReact(priceEl, String(data.price)); filled.push('価格');   }
+
+    if (filled.length > 0) {
+      var toast = document.createElement('div');
+      toast.style.cssText = 'position:fixed;top:20px;right:20px;background:#4caf50;color:white;padding:14px 20px;border-radius:12px;font-size:14px;font-weight:bold;z-index:99999;box-shadow:0 4px 12px rgba(0,0,0,0.2);line-height:1.6';
+      toast.textContent = '\\u2705 自動入力完了！ ' + filled.join(' / ') + '\\n写真・カテゴリー・状態・配送方法は手動で入力してください';
+      document.body.appendChild(toast);
+      setTimeout(function() { toast.remove(); }, 5000);
+      return true;
+    }
+    return false;
+  }
+
+  var tries = 0;
+  var timer = setInterval(function() {
+    if (++tries > 30) { clearInterval(timer); return; }
+    if (document.querySelector('input[name="name"]') && tryFill()) {
+      clearInterval(timer);
+    }
+  }, 500);
+})();`;
+
+  const blob = new Blob([src], { type: 'application/javascript' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'mercari-autofill.user.js';
+  a.click();
+  URL.revokeObjectURL(url);
+
+  const btn = document.getElementById('dlScriptBtn');
+  if (btn) {
+    btn.textContent = '✅ ダウンロードしました';
+    btn.style.background = '#4caf50';
+    setTimeout(() => { btn.textContent = '⬇️ mercari-autofill.user.js をダウンロード'; btn.style.background = '#1976d2'; }, 3000);
+  }
+}
+
+// ===== モーダル =====
+function closeModal() { document.getElementById('modalOverlay').classList.remove('active'); }
+function closeModalIfBg(e) { if (e.target === document.getElementById('modalOverlay')) closeModal(); }
+
+// ===== トースト =====
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#333;color:white;padding:10px 20px;border-radius:20px;font-size:14px;z-index:999;opacity:0;transition:opacity 0.3s;white-space:nowrap';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  requestAnimationFrame(() => t.style.opacity = '1');
+  setTimeout(() => { t.style.opacity='0'; setTimeout(() => t.remove(), 300); }, 2500);
+}
+
+// ===== スプレッドシート連携 =====
+const SHEET_ID = '16IsPHcgcoZ6OMB2oV7Aq8vnyukdM4Az-GRTOnLj65wQ';
+let sheetCache = null;       // メモリキャッシュ
+let fetchPromise = null;     // 進行中フェッチ（二重フェッチ防止）
+const CACHE_KEY = 'mercari_sheet_cache';
+const CACHE_TTL = 6 * 60 * 60 * 1000; // 6時間
+
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby5bUGl6TzC0Pofo69y-23qcoru10aiXXYDi52brG01mkNkdliDhu9sq5Sox_Hg86_O/exec';
+
+// localStorageからキャッシュ読み込み（起動時に1回だけ呼ぶ）
+function loadCacheFromStorage() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    if (saved && saved.data) {
+      sheetCache = saved.data;
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+
+function saveCacheToStorage(data) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ data, fetchedAt: Date.now() }));
+  } catch(e) {}
+}
+
+function isCacheStale() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+    return !saved || Date.now() - saved.fetchedAt > CACHE_TTL;
+  } catch(e) { return true; }
+}
+
+// バックグラウンドでフェッチ（二重実行しない）
+function fetchInBackground() {
+  if (fetchPromise) return fetchPromise;
+  fetchPromise = fetch(APPS_SCRIPT_URL)
+    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    .then(data => {
+      sheetCache = data;
+      saveCacheToStorage(data);
+      fetchPromise = null;
+      return data;
+    })
+    .catch(e => { fetchPromise = null; throw e; });
+  return fetchPromise;
+}
+
+// キャッシュがあれば即返す。なければフェッチして待つ
+async function fetchSheetData() {
+  if (sheetCache) return sheetCache;
+  return fetchInBackground();
+}
+
+function clearSheetCache() {
+  sheetCache = null;
+  fetchPromise = null;
+  localStorage.removeItem(CACHE_KEY);
+}
+
+function getCellVal(row, colIdx) {
+  const v = row[colIdx];
+  return v == null ? '' : String(v).trim();
+}
+
+async function lookupSheet() {
+  const num = document.getElementById('mgmtNumber').value.trim();
+  if (!num) return;
+
+  const statusEl = document.getElementById('lookupStatus');
+  const btn = document.getElementById('lookupBtn');
+  btn.disabled = true;
+  statusEl.className = 'lookup-status loading';
+  statusEl.textContent = '🔄 スプレッドシートを検索中...';
+
+  try {
+    const data = await fetchSheetData();
+    // 列位置: D=3, G=6, AK=36 (0始まり) / 先頭行はヘッダーなのでスキップ
+    // D列(3)に「管理番号」と書いてある行を探して、その次の行からデータ開始
+    let dataStartIdx = 1;
+    for (let i = 0; i < data.length; i++) {
+      if (getCellVal(data[i], 3) === '管理番号') {
+        dataStartIdx = i + 1;
+        break;
+      }
+    }
+    const rows = data.slice(dataStartIdx);
+    const row = rows.find(r => getCellVal(r, 3) === num);
+    if (!row) {
+      statusEl.className = 'lookup-status err';
+      statusEl.textContent = `❌ 管理番号「${num}」が見つかりませんでした`;
+      btn.disabled = false;
+      return;
+    }
+
+    let filled = [];
+    const brand = getCellVal(row, 6);
+    const size  = getCellVal(row, 36);
+    if (brand) {
+      document.getElementById('brand').value = brand;
+      document.getElementById('brandTag').style.display = 'inline';
+      autofillBrandKatakana();
+      filled.push(`ブランド: ${brand}`);
+    }
+    if (size) {
+      document.getElementById('sizeLabel').value = size;
+      document.getElementById('sizeTag').style.display = 'inline';
+      filled.push(`サイズ: ${size}`);
+    }
+    if (filled.length) { autoGenDesc(); autoGenItemName(); }
+
+    statusEl.className = 'lookup-status ok';
+    statusEl.textContent = filled.length
+      ? `✅ 自動入力しました → ${filled.join(' / ')}`
+      : `✅ 管理番号「${num}」が見つかりましたが、ブランド・サイズ列が空です`;
+
+  } catch (e) {
+    sheetCache = null; // キャッシュクリアして次回再試行可能に
+    statusEl.className = 'lookup-status err';
+    statusEl.textContent = `❌ 取得失敗: ${e.message}。シートが「リンクで共有」になっているか確認してください。`;
+  }
+  btn.disabled = false;
+}
+
+async function debugSheet() {
+  const out = document.getElementById('debugOut');
+  out.style.display = 'block';
+  out.textContent = '取得中...';
+  try {
+    const data = await fetchSheetData();
+    const rows = data.slice(1);
+    const num = document.getElementById('mgmtNumber').value.trim();
+    const hdr = data[0] || [];
+    let msg = `✅ 取得成功: 全${rows.length}行 / 全${hdr.length}列\n`;
+    // 全列構造を表示（最初の10列）
+    msg += `\n【ヘッダー行（最初の10列）】\n`;
+    for (let i = 0; i < Math.min(10, hdr.length); i++) {
+      const col = i < 26 ? String.fromCharCode(65+i) : 'A'+String.fromCharCode(65+i-26);
+      msg += `  ${col}(${i}): 「${getCellVal(hdr, i)}」\n`;
+    }
+    msg += `\n【2行目データ（最初の10列）】\n`;
+    const row2 = data[1] || [];
+    for (let i = 0; i < Math.min(10, row2.length); i++) {
+      msg += `  列${i}: 「${getCellVal(row2, i)}」\n`;
+    }
+    // D列(3)の全行を表示（空でない行だけ）
+    msg += `\n【D列(3) 全行スキャン（値がある行のみ）】\n`;
+    let dFound = 0;
+    for (let i = 0; i < data.length; i++) {
+      const v = getCellVal(data[i], 3);
+      if (v) {
+        msg += `  ${i+1}行目: 「${v}」\n`;
+        dFound++;
+        if (dFound >= 20) { msg += `  ...（省略）\n`; break; }
+      }
+    }
+    if (dFound === 0) msg += `  全行空！D列にデータがありません\n`;
+
+    // G列(6)とAK列(36)も確認
+    msg += `\n【G列(6) 全行スキャン（値がある行のみ）】\n`;
+    let gFound = 0;
+    for (let i = 0; i < data.length; i++) {
+      const v = getCellVal(data[i], 6);
+      if (v) { msg += `  ${i+1}行目: 「${v}」\n`; if(++gFound>=5) { msg+=`  ...（省略）\n`; break; } }
+    }
+    if (gFound === 0) msg += `  全行空\n`;
+    if (num) {
+      // 全列を検索して管理番号がどこにあるか探す
+      let foundCol = -1, foundRow = null;
+      for (let col = 0; col < hdr.length && foundCol === -1; col++) {
+        foundRow = rows.find(r => getCellVal(r, col) === num);
+        if (foundRow) foundCol = col;
+      }
+      msg += `\n【「${num}」を全列で検索】\n`;
+      if (foundCol !== -1) {
+        const colLetter = foundCol < 26 ? String.fromCharCode(65+foundCol) : 'A'+String.fromCharCode(65+foundCol-26);
+        msg += `  ${colLetter}列(${foundCol})で発見！\n  G列(6)=${getCellVal(foundRow,6)} / AK列(36)=${getCellVal(foundRow,36)}`;
+      } else {
+        msg += `  どの列にも見つからなかった\n  ※入力値と完全一致が必要です（スペース・全角半角に注意）`;
+      }
+    }
+    out.textContent = msg;
+  } catch(e) {
+    sheetCache = null;
+    out.textContent = `❌ エラー: ${e.message}`;
+  }
+}
+
+// ===== 初期化 =====
+// スプシキャッシュをできるだけ早く読む（DOMContentLoaded前でもOK）
+loadCacheFromStorage();
+
+window.addEventListener('load', () => {
+  renderMeasureSection();
+  autoGenDesc();
+  try { showDraftBanner(); } catch(e) {}
+  // キャッシュが古い or なければバックグラウンドでフェッチ
+  if (isCacheStale()) {
+    fetchInBackground().catch(() => {});
+  }
+  // iPhoneはボタンラベルをコピー用に変更
+});
+</script>
+</body>
+</html>
